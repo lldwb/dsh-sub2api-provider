@@ -1,6 +1,6 @@
 {
   "name": "dsh-sub2api-provider",
-  "version": "0.0.7",
+  "version": "0.0.8",
   "description": "把 Sub2API 作为 DeepSeek Harness 的第三方提供商，支持 Off/Low/High/Max 四档思考强度。",
   "type": "module",
   "license": "MIT",
@@ -26,6 +26,14 @@
     "sub2api",
     "anthropic-messages"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lldwb/dsh-sub2api-provider.git"
+  },
+  "homepage": "https://github.com/lldwb/dsh-sub2api-provider#readme",
+  "bugs": {
+    "url": "https://github.com/lldwb/dsh-sub2api-provider/issues"
+  },
   "meta": {
     "title": "Sub2API 提供商",
     "description": "把 Sub2API 网关注册为第三方提供商，并支持 Off/Low/High/Max 思考强度。"
