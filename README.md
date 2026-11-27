@@ -1,6 +1,8 @@
 # dsh-sub2api-provider
 
 > 仓库：<https://github.com/lldwb/dsh-sub2api-provider> · 可见性：**公开** · 许可证：MIT（见 `LICENSE`）
+>
+> 变更历史见 [`CHANGELOG.md`](./CHANGELOG.md)。
 
 把 **Sub2API** 注册为 [DeepSeek Harness (dsh)](https://github.com/deepseek-ai/deepseek-harness) 的第三方提供商，并支持 **Off / Low / High / Max 思考强度**。
 
