@@ -18,8 +18,9 @@
         displayName: Sub2API
         apiKeyEnv: SUB2API_API_KEY
         api: anthropic-messages
-        # 改成你自己的 Sub2API（或兼容 Anthropic Messages）端点。
-        baseURL: http://your-sub2api.example.com:8080
+        # 换成你自己的 Sub2API（或兼容 Anthropic Messages）端点；也可在 profile 的
+        # cordis.patch.yml 里按 id 覆盖这一行。示例：
+        baseURL: https://your-sub2api.example.com
         # 该网关接受 Anthropic 自适应思考
         # （thinking.type=adaptive + output_config.effort），但并不强制
         # thinking.budget_tokens，所以真正决定思考强度的是 effort 档位。
