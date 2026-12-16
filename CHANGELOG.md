@@ -3,6 +3,28 @@
 本插件的改动记在这里；版本号遵循 `.` 分段语义（大版本 = 结构性/破坏性，中版本 = 新能力，
 小版本 = 修复与文档）。本文件自 0.0.10 起建立，更早的改动记录见 `git log`。
 
+## 0.2.0 — 2026-12-16
+
+### 改回单一供应商：协议在设置页切换，而不是四个供应商（替换 0.1.0 的四路由方案）
+
+- `cordis.patch.yml` 只保留一条 provider 路由 `sub2api`（显示名 `Sub2API`），移除 0.1.0 新增的 `sub2api-openai-chat` / `sub2api-openai-responses` / `sub2api-gemini` 三条路由。四种协议改由 dsh 设置页自带的 **API 协议** 下拉切换（对应 `providers.sub2api.api`：`anthropic-messages` / `openai-completions` / `openai-responses` / `google-generative-ai`）。
+- 为了让切换协议后配置仍然合法，单供应商配置做了取舍：
+  - 去掉路由级 `compat.forceAdaptiveThinking: true`：它只被 Anthropic 协议接受，保留它时切到其它协议会被 `llm-pi-ai` 判为整条路由配置错误（没有模型的协议能接受该 compat）；
+  - 各模型的 `reasoningEfforts` 为 `low / medium / high / xhigh / max`：**保留 `deepseek-flash`（ds-f）的 `max` 思考档位，不因 Gemini 校验而降级**；五档在 Anthropic 与 OpenAI 三种协议下实测均可用。去掉 `off` / `minimal`（OpenAI 协议下 `off:` 留空不等于关闭 DeepSeek 思考，GPT 在 OpenAI 协议下拒绝 `minimal` / `none`）。Gemini API 的表单只接受 `minimal / low / medium / high / xhigh` 且值必须与档位名相同、没有 `off` / `max`；切到 Gemini API 保存前需要先移除 `max` / `off` 并换用 Gemini 模型（README 已写明；这是 DSH 表单校验，无法靠配置绕过）。
+- 示例模型去掉在账号池已返回 404 的 `glm-5.3-flash`，保留 `deepseek-flash` 与 `gpt-6.1-sol`（后者在 OpenAI 两种协议下可用，在限制 `/v1/messages` dispatch 的分组里走 Anthropic 协议会被网关拒绝）。
+- README 重写为「单供应商 + 设置页切换协议」用法：说明切换入口（设置 → 模型 → Sub2API → 高级设置 → API 协议）、各协议 `baseURL` 写法（Anthropic / OpenAI 两种协议共用 Sub2API 根地址；Gemini API 需 `根地址 + /v1beta`、换 Gemini 模型并先移除 `max` / `off` 档位）、档位（含 `max`）的由来、模型发现地址与已知限制。
+- `package.json` 与 `locale/*.json` 描述改为「一个供应商即可切换四种协议」。
+
+### 验证
+- 真实 Loader（headless devkit 沙箱，模型 overlay 取自本机 profile；四种协议各跑一次 `只回复 OK，不要调用任何工具。`，均是同一家供应商 `sub2api`）：
+  - OpenAI Chat Completions（`api: openai-completions`，根地址 `baseURL`，`deepseek-flash` / `max`）→ 输出 `OK`；
+  - Anthropic Messages（`api: anthropic-messages`，不写 `forceAdaptiveThinking`，`deepseek-flash` / `max`）→ 输出 `OK`；
+  - OpenAI Responses（`api: openai-responses`，根地址 `baseURL`，`deepseek-flash` / `max`）→ 输出 `OK`；
+  - Gemini API（`api: google-generative-ai`，`baseURL: 根地址/v1beta`，`gemini-2.5-flash` / `high`）→ 请求到达网关，网关返回 `503 No available Gemini accounts: no available accounts`（本机 Sub2API 分组无可用 Gemini 账号，属网关部署缺口；配置校验与路由构建均通过）。
+- 档位矩阵（网关最小请求）：`deepseek-flash` 的 `max` 在 Anthropic Messages / OpenAI Chat / OpenAI Responses 均返回 200；`gpt-6.1-sol` 在上述两种 OpenAI 协议接受 `low / medium / high / xhigh / max`，在 Chat 拒绝 `minimal` / `none`。
+- 模板沙箱（`inheritModel: false`，安装本插件）：合成配置里只有一条 `sub2api` provider；运行任务通过配置校验，仅在占位域名处 `ECONNRESET`（预期）。
+- 静态门禁：`check-provider-configs` / locale / tool-names / client-bundle / lint / release 全绿。
+
 ## 0.1.0 — 2026-12-16
 
 ### 支持全部四种接口协议

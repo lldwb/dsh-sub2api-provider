@@ -1,24 +1,35 @@
-# 面向 pi-ai LLM 适配器的 Sub2API 第三方提供商（四种接口协议）。
+# 面向 pi-ai LLM 适配器的 Sub2API 第三方提供商（单一供应商，四种接口协议可切换）。
 #
-# dsh / pi-ai 的每条 provider 路由只对应一个 `api`（线上协议），一个路由不能混用
-# 多种协议；因此这里用四条路由覆盖 `llm-pi-ai` 支持的全部四种协议，共用同一个
-# Sub2API 网关与同一份凭据：
-#   sub2api                    Anthropic Messages       api: anthropic-messages
-#   sub2api-openai-chat        OpenAI Chat Completions  api: openai-completions
-#   sub2api-openai-responses   OpenAI Responses         api: openai-responses
-#   sub2api-gemini             Gemini API               api: google-generative-ai
+# 这里只声明一条 provider 路由 `sub2api`。切换协议的入口是 dsh 自带的
+# 「设置 → 模型 → Sub2API → 已自定义 → API 协议」下拉——它对应本路由的 `api`
+# 字段，可选值由 llm-pi-ai 的 Config schema 给出：
+#   anthropic-messages
+#   openai-completions
+#   openai-responses
+#   google-generative-ai
+# 不需要、也不应该为每种协议复制一条 provider 路由：那会在界面里变成多个供应商。
 #
-# 各协议 baseURL 的写法不同，pi-ai 不会自动补版本段：
-#   - Anthropic Messages：网关根地址（SDK 自己追加 /v1/messages）
-#   - OpenAI Chat / Responses：根地址 + /v1（SDK 追加 /chat/completions 或 /responses）
-#   - Gemini API：根地址 + /v1beta（pi-ai 把 baseUrl 原样交给 @google/genai，并关闭
-#     自动版本段）
-# 下面的 https://your-sub2api.example.com 是占位域名，请换成你自己的 Sub2API（或
-# 兼容网关）地址；也可在 profile 的 cordis.patch.yml 里按 id 覆盖这一行。
+# 为了让切换后配置仍然合法，这条可切换路由有两处刻意取舍：
+# 1. 不写协议专属的 `compat`（例如仅 Anthropic 接受的 forceAdaptiveThinking）：
+#    路由级 compat 若不被路由上的任何模型协议接受，整条路由会被 adapter 判为
+#    配置错误（"no model on the route speaks a protocol that takes it"）。
+#    如果只用 Anthropic Messages 且需要 adaptive effort 语义，可在 profile 的
+#    cordis.patch.yml 里自行给这条路由加回去，但那样就不能再直接切到其它协议。
+# 2. 模型的 reasoningEfforts 保留 Anthropic 与 OpenAI 协议下均被接受的档位
+#    low / medium / high / xhigh / max（deepseek-flash 的 max 档是既有能力，不能
+#    为了 Gemini 删掉；只有 max 会被 GPT 与 DeepSeek 在 OpenAI 协议下正常接受）。
+#    Gemini API 是例外：DSH 表单只接受 minimal / low / medium / high / xhigh 且
+#    值必须同名、没有 off / max；切到 Gemini 前需先移除模型里的 max / off 档位，
+#    并把模型换成 Gemini 模型（这是 DSH 表单校验，无法靠配置绕过）。
 #
-# Gemini API 端点只服务 Gemini 平台：用非 Gemini 模型会返回 API key group platform
-# is not gemini，分组里没有可用 Gemini 账号时返回 503 No available Gemini accounts。
-# 若需要单独的 Key，可把 sub2api-gemini 的 apiKeyEnv 指到另一个凭据名。
+# baseURL：
+#   - Anthropic Messages / OpenAI Chat Completions / OpenAI Responses 都可填 Sub2API
+#     网关根地址：根路径同时接受 /v1/messages、/chat/completions 与 /responses
+#     （带 /v1 前缀也接受）。
+#   - Gemini API（google-generative-ai）：pi-ai 把 baseUrl 原样交给 @google/genai 并
+#     关闭自动版本段，切到该协议时把 baseURL 改成「根地址 + /v1beta」，移除模型里的
+#     max / off 档位，并使用 Gemini 平台分组下可用的 Gemini 模型。
+# 下面的 https://your-sub2api.example.com 是占位域名，请换成你自己的 Sub2API 地址。
 #
 # 模型清单只是示例：同一模型是否在所有协议 / 分组下可用由网关决定，按你的 Sub2API
 # 实际可用模型增减。
@@ -26,7 +37,6 @@
 # 按 id 定向的 patch 会整体替换随 dsh 提供的 `llm-pi-ai` 那一行的整个 `config`，
 # 因此这一行必须把它想提供的每个 provider 都重新写全：如果 patch 里只写
 # `sub2api`，其余 provider 会被静默丢掉。
-#
 # 更高优先级的层（profile 自己的 cordis.patch.yml，或 --patch 覆盖层）如果也
 # 定向到 `llm-pi-ai`，会整体替换这份 config。
 #
@@ -37,18 +47,12 @@
   name: '@deepseek-ai/dsh-llm-pi-ai'
   config:
     providers:
-      # ── Anthropic Messages ──────────────────────────────────────────────
       sub2api:
-        displayName: Sub2API · Anthropic Messages
+        displayName: Sub2API
         apiKeyEnv: SUB2API_API_KEY
+        # 默认协议；可在「设置 → 模型 → Sub2API → 已自定义 → API 协议」切换为上面四种。
         api: anthropic-messages
         baseURL: https://your-sub2api.example.com
-        # 该网关接受 Anthropic 自适应思考
-        # （thinking.type=adaptive + output_config.effort），但并不强制
-        # thinking.budget_tokens，所以真正决定思考强度的是 effort 档位。
-        # 在参考网关上实测：budget_tokens 给 128 仍然产生了约 2500 token 的思考。
-        compat:
-          forceAdaptiveThinking: true
         models:
           - id: deepseek-flash
             name: deepseek-flash
@@ -56,115 +60,18 @@
             input:
               - text
               - image
-            # 选择器对外公布的档位；未声明的档位会被隐藏。
-            # `off` 留空即「关闭思考」档：选中它会发送 thinking.type=disabled。
-            reasoningEfforts:
-              off:
-              low: low
-              high: high
-              max: max
-          - id: glm-5.3-flash
-            name: glm-5.3-flash
-            contextWindow: 1000000
-            input:
-              - text
-              - image
-            # 这个模型故意不声明 `off`：网关对它的 thinking.type=disabled 会返回
-            # HTTP 400。当 `off` 未声明时，pi-ai 完全不发送 thinking 参数
-            # （HTTP 200），所以该模型只是没有 Off 这一档，而不是有一档坏掉的。
-            reasoningEfforts:
-              low: low
-              high: high
-              max: max
-
-      # ── OpenAI Chat Completions ─────────────────────────────────────────
-      sub2api-openai-chat:
-        displayName: Sub2API · OpenAI Chat Completions
-        apiKeyEnv: SUB2API_API_KEY
-        api: openai-completions
-        # OpenAI SDK 在 baseURL 后追加 /chat/completions，所以这里要带 /v1。
-        baseURL: https://your-sub2api.example.com/v1
-        models:
-          - id: deepseek-flash
-            name: deepseek-flash
-            contextWindow: 1000000
-            input:
-              - text
-              - image
-            # OpenAI 协议下 `reasoningEfforts` 映射到 reasoning_effort：
-            # 写 `off: none` 会发送 reasoning_effort=none 关闭思考；
-            # 留空则不发送该字段（对 DeepSeek 模型等于仍会思考）。
-            reasoningEfforts:
-              off: none
-              low: low
-              high: high
-              max: max
-          - id: glm-5.3-flash
-            name: glm-5.3-flash
-            contextWindow: 1000000
-            input:
-              - text
-              - image
-            reasoningEfforts:
-              low: low
-              high: high
-              max: max
-
-      # ── OpenAI Responses ────────────────────────────────────────────────
-      sub2api-openai-responses:
-        displayName: Sub2API · OpenAI Responses
-        apiKeyEnv: SUB2API_API_KEY
-        api: openai-responses
-        # OpenAI SDK 在 baseURL 后追加 /responses，所以这里要带 /v1。
-        baseURL: https://your-sub2api.example.com/v1
-        models:
-          - id: deepseek-flash
-            name: deepseek-flash
-            contextWindow: 1000000
-            input:
-              - text
-              - image
-            # Responses 协议下映射到 reasoning.effort，取值规则与 Chat 相同。
-            reasoningEfforts:
-              off: none
-              low: low
-              high: high
-              max: max
-          - id: glm-5.3-flash
-            name: glm-5.3-flash
-            contextWindow: 1000000
-            input:
-              - text
-              - image
-            reasoningEfforts:
-              low: low
-              high: high
-              max: max
-
-      # ── Gemini API ──────────────────────────────────────────────────────
-      sub2api-gemini:
-        displayName: Sub2API · Gemini API
-        apiKeyEnv: SUB2API_API_KEY
-        api: google-generative-ai
-        # pi-ai 把 baseURL 原样交给 @google/genai 并关闭自动版本段，所以这里要带
-        # /v1beta。
-        baseURL: https://your-sub2api.example.com/v1beta
-        models:
-          - id: gemini-2.5-flash
-            name: gemini-2.5-flash
-            contextWindow: 1048576
-            input:
-              - text
-              - image
-            # Gemini 协议只接受 minimal / low / medium / high / xhigh，且线值必须
-            # 与档位名相同；没有 Off 档。
+            # Anthropic 与 OpenAI 三种协议下均可用（含 max）；Gemini API 只接受
+            # minimal/low/medium/high/xhigh 且同名，切 Gemini 前需删掉 max/off。
             reasoningEfforts:
               low: low
               medium: medium
               high: high
-          - id: gemini-3.8-flash
-            name: gemini-3.8-flash
-            contextWindow: 1048576
+              xhigh: xhigh
+              max: max
+          - id: gpt-6.1-sol
+            name: gpt-6.1-sol
+            contextWindow: 1000000
+            maxTokens: 128000
             input:
               - text
               - image
@@ -172,3 +79,5 @@
               low: low
               medium: medium
               high: high
+              xhigh: xhigh
+              max: max
