@@ -60,7 +60,7 @@ plugin_manager { "action": "install_bundle", "target": "E:\\dsh-plugins\\dsh-sub
 本插件把所有模型与路由配置做成「四种协议下都能通过校验」的形状：
 
 - **不写协议专属的 `compat`**：例如 `forceAdaptiveThinking` 只被 Anthropic Messages 接受；在单供应商路由上保留它，切到其它协议时 llm-pi-ai 会判整条路由配置错误（没有模型的协议能接受该 compat）。如果只用 Anthropic Messages 且想要 adaptive effort 语义，可以在 profile 的 `cordis.patch.yml` 里自行给这条路由加回 `compat: { forceAdaptiveThinking: true }`，但那样就不能直接切到其它协议。
-- **模型档位保留 `low / medium / high / xhigh / max`**（线上值与档位同名）：`deepseek-flash` 的 `max` 档是既有能力，必须保留；这五档在 Anthropic 与 OpenAI 三种协议下实测均可用。默认不含 `off` / `minimal` / `none`（`off` 在 OpenAI 协议下要写 `off: none` 才是真关闭、在 Anthropic 下又是另一套语义）。**Gemini API 是例外**：表单只接受 `minimal / low / medium / high / xhigh` 且值必须与档位名相同、没有 `off` / `max`；切到 Gemini API 保存前需要先从模型里移除 `max` / `off` 档位（否则表单会拒绝），切回其它协议后可按需加回。这是 DSH 设置页的协议校验，不能靠配置绕过，也不能为了 Gemini 把 `deepseek-flash` 的 `max` 删掉。
+- **模型档位保留 `low / medium / high / xhigh / max`**（线上值与档位同名）：`deepseek-flash` 的 `max` 档是既有能力，必须保留；这五档在 Anthropic 与 OpenAI 三种协议下均可使用。默认不含 `off` / `minimal` / `none`（`off` 在 OpenAI 协议下要写 `off: none` 才是真关闭、在 Anthropic 下又是另一套语义）。**Gemini API 是例外**：表单只接受 `minimal / low / medium / high / xhigh` 且值必须与档位名相同、没有 `off` / `max`；切到 Gemini API 保存前需要先从模型里移除 `max` / `off` 档位（否则表单会拒绝），切回其它协议后可按需加回。这是 DSH 设置页的协议校验，不能靠配置绕过，也不能为了 Gemini 把 `deepseek-flash` 的 `max` 删掉。
 
 ## 配置
 
@@ -87,7 +87,7 @@ Sub2API 的 Gemini 协议端点（`/v1beta`）只服务 Gemini 平台：用非 G
 
 同一模型不一定在所有协议 / 分组下都可用：`GET /v1/models` 返回的是账号可见模型的并集，不代表每个协议都能调用；有的分组不允许 `/v1/messages` dispatch，有的模型只在 OpenAI 协议下提供，有的模型已从账号池移除。`models` 只是供应商对外公布的清单，按你的 Sub2API 账号实际可用模型维护，并**按协议分别确认模型可用**（切到某协议后先发一条最小请求）后再依赖它；调用不可用的模型时由网关返回错误。
 
-模板与默认配置只保留 `deepseek-flash` 这一个模型（声明 `low / medium / high / xhigh / max`；Anthropic / OpenAI Chat / OpenAI Responses 三种协议实测可用）。不再预置其他模型；需要更多模型时在 `models` 里自行添加，并先按协议确认可用性。
+模板与默认配置只保留 `deepseek-flash` 这一个模型（声明 `low / medium / high / xhigh / max`；在 Anthropic / OpenAI Chat / OpenAI Responses 三种协议下可用）。不再预置其他模型；需要更多模型时在 `models` 里自行添加，并先按协议确认可用性。
 
 ## 思考强度
 

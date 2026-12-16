@@ -1,6 +1,6 @@
 {
   "name": "dsh-sub2api-provider",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "把 Sub2API 作为 DeepSeek Harness 的第三方提供商：一个供应商即可在 Anthropic Messages、OpenAI Chat Completions、OpenAI Responses 与 Gemini API 四种接口协议间切换。",
   "type": "module",
   "license": "MIT",
