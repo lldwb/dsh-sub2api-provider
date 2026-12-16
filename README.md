@@ -60,7 +60,7 @@ plugin_manager { "action": "install_bundle", "target": "E:\\dsh-plugins\\dsh-sub
 本插件把所有模型与路由配置做成「四种协议下都能通过校验」的形状：
 
 - **不写协议专属的 `compat`**：例如 `forceAdaptiveThinking` 只被 Anthropic Messages 接受；在单供应商路由上保留它，切到其它协议时 llm-pi-ai 会判整条路由配置错误（没有模型的协议能接受该 compat）。如果只用 Anthropic Messages 且想要 adaptive effort 语义，可以在 profile 的 `cordis.patch.yml` 里自行给这条路由加回 `compat: { forceAdaptiveThinking: true }`，但那样就不能直接切到其它协议。
-- **模型档位保留 `low / medium / high / xhigh / max`**（线上值与档位同名）：`deepseek-flash` 的 `max` 档是既有能力，必须保留；这五档在 Anthropic 与 OpenAI 三种协议下（DeepSeek 与 GPT 类模型）均可用。默认不含 `off` / `minimal` / `none`：`off` 在 OpenAI 协议下要写 `off: none` 才是真关闭、在 Anthropic 下又是另一套语义，而 GPT 在 OpenAI 协议下拒绝 `minimal` / `none`。**Gemini API 是例外**：表单只接受 `minimal / low / medium / high / xhigh` 且值必须与档位名相同、没有 `off` / `max`；切到 Gemini API 保存前需要先从模型里移除 `max` / `off` 档位（否则表单会拒绝），切回其它协议后可按需加回。这是 DSH 设置页的协议校验，不能靠配置绕过，也不能为了 Gemini 把 `deepseek-flash` 的 `max` 删掉。
+- **模型档位保留 `low / medium / high / xhigh / max`**（线上值与档位同名）：`deepseek-flash` 的 `max` 档是既有能力，必须保留；这五档在 Anthropic 与 OpenAI 三种协议下实测均可用。默认不含 `off` / `minimal` / `none`（`off` 在 OpenAI 协议下要写 `off: none` 才是真关闭、在 Anthropic 下又是另一套语义）。**Gemini API 是例外**：表单只接受 `minimal / low / medium / high / xhigh` 且值必须与档位名相同、没有 `off` / `max`；切到 Gemini API 保存前需要先从模型里移除 `max` / `off` 档位（否则表单会拒绝），切回其它协议后可按需加回。这是 DSH 设置页的协议校验，不能靠配置绕过，也不能为了 Gemini 把 `deepseek-flash` 的 `max` 删掉。
 
 ## 配置
 
@@ -87,14 +87,14 @@ Sub2API 的 Gemini 协议端点（`/v1beta`）只服务 Gemini 平台：用非 G
 
 同一模型不一定在所有协议 / 分组下都可用：`GET /v1/models` 返回的是账号可见模型的并集，不代表每个协议都能调用；有的分组不允许 `/v1/messages` dispatch，有的模型只在 OpenAI 协议下提供，有的模型已从账号池移除。`models` 只是供应商对外公布的清单，按你的 Sub2API 账号实际可用模型维护，并**按协议分别确认模型可用**（切到某协议后先发一条最小请求）后再依赖它；调用不可用的模型时由网关返回错误。
 
-模板里的示例模型：`deepseek-flash`（三种协议都可用，声明 `low / medium / high / xhigh / max`）与 `gpt-6.1-sol`（OpenAI 两种协议可用，同样声明五档；在 Anthropic 协议下会被限 `/v1/messages` dispatch 的分组拒绝）。换网关或换账号后请按实际可用性替换。
+模板与默认配置只保留 `deepseek-flash` 这一个模型（声明 `low / medium / high / xhigh / max`；Anthropic / OpenAI Chat / OpenAI Responses 三种协议实测可用）。不再预置其他模型；需要更多模型时在 `models` 里自行添加，并先按协议确认可用性。
 
 ## 思考强度
 
 `reasoningEfforts` 的**键**是选择器公布的档位，**值**是发给网关的线上值。各协议的取值规则不同：
 
 - **Anthropic Messages**：默认未启用 `forceAdaptiveThinking` 时 pi-ai 走 thinking budget 路径（档位换算为 `thinking.budget_tokens`，`low / medium / high / xhigh / max` 均可使用）；若自行加回 `compat.forceAdaptiveThinking: true` 则走 adaptive effort 路径，可声明 `off`（`thinking.type=disabled`）等 Anthropic 专属档位。给不接受 `disabled` 的模型声明 `off` 会得到 HTTP 400，此时不要写 `off`（不声明就完全不发送 thinking 参数）。
-- **OpenAI Chat Completions / OpenAI Responses**：Chat 发送 `reasoning_effort`，Responses 发送 `reasoning.effort`，取对应档位的线上值。`off` 写成空值表示**不发送** reasoning 参数，写成 `off: none` 才会发送 `none`（对省略 effort 仍会思考的模型，这才真正关闭思考）；GPT 类模型不接受 `none` / `minimal`。本插件默认档位为 `low / medium / high / xhigh / max`，不含 `off`，需要时可按模型在 profile 里自行补充。
+- **OpenAI Chat Completions / OpenAI Responses**：Chat 发送 `reasoning_effort`，Responses 发送 `reasoning.effort`，取对应档位的线上值。`off` 写成空值表示**不发送** reasoning 参数，写成 `off: none` 才会发送 `none`（对省略 effort 仍会思考的模型，这才真正关闭思考）。本插件默认档位为 `low / medium / high / xhigh / max`，不含 `off`，需要时可按模型在 profile 里自行补充。
 - **Gemini API**：只接受 `minimal` / `low` / `medium` / `high` / `xhigh`，且线上值必须与档位名相同（写成 `low: low` 这样）；没有 `Off` 档。在「设置 → 模型」里保存该供应商时，表单会按当前协议的规则校验并拒绝不合规的档位；手改 `cordis.patch.yml` 不经过表单校验，仍需自行遵守。
 
 ## 模型发现
@@ -113,7 +113,7 @@ Anthropic 的发现地址会忽略 `baseURL` 末尾的 `/v1`（带不带结尾 `
 
 - **一个供应商同一时刻只使用一种协议**：`api` 是路由级字段；切换在设置页改「API 协议」。本插件按单供应商设计，不会把四种协议复制成四个供应商；确实需要同时并行使用多种协议时，只能自行另建多条 provider 路由。
 - **切到 Gemini API 需要同步改 `baseURL`（加 `/v1beta`）、`models`（Gemini 模型）并先移除模型里的 `max` / `off` 档位**，因为 pi-ai 的 Gemini 客户端不会自动补版本段、Gemini 分组只服务 Gemini 模型，且 DSH 的 Gemini 协议表单只接受 `minimal / low / medium / high / xhigh` 同名档位。
-- **一个模型清单要同时服务四种协议**：某些协议专属的模型（例如只在 OpenAI 协议下可用的 GPT 类模型）切到其它协议后调用会被网关拒绝；需要时自行调整 `models`。
+- **一个模型清单要同时服务四种协议**：某些模型在特定协议下不可用（例如 Gemini 分组只服务 Gemini 模型）；需要时自行调整 `models`。
 - **配置整块替换**：Cordis 的 id 定向 patch 会替换该行的整个 `config`，不做深合并。如果你自己的 `cordis.patch.yml` 里也有 `llm-pi-ai` 行，它层级更高，会**整体覆盖**本 bundle 的配置。此时请把 provider 写进你自己的那一行，或删掉自己的行交给本 bundle 管。
 - 同理，本 bundle 会替换 `llm-pi-ai` 行的全部 provider。若你还要在这条适配器上跑别的提供商，请把它们一并写进同一份 `providers`。
 - 提供商目录不校验远端是否真的接受某个模型，实际调用仍可能失败。

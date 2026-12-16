@@ -3,6 +3,18 @@
 本插件的改动记在这里；版本号遵循 `.` 分段语义（大版本 = 结构性/破坏性，中版本 = 新能力，
 小版本 = 修复与文档）。本文件自 0.0.10 起建立，更早的改动记录见 `git log`。
 
+## 0.2.1 — 2026-12-16
+
+### 模型清单精简：只保留 `deepseek-flash`
+
+- `cordis.patch.yml` 的 `sub2api.models` 只保留 `deepseek-flash`（`low / medium / high / xhigh / max` 五档），移除 `gpt-6.1-sol` 等其他模型示例。
+- README 同步：模板/默认配置说明改为只有 `deepseek-flash`，去掉 GPT 类模型相关示例与说明；保留 `deepseek-flash` 的 `max` 档位与 Gemini 切换前置条件（先移除 `max` / `off`、改用 `/v1beta` 与 Gemini 模型）。
+- 补丁版本（精简默认模型清单与文档，不新增/删除工具或协议能力）。
+
+### 验证
+- 真实 Loader（headless 沙箱，模型 overlay 取自本机 profile）：`sub2api` 的 `models` 只有 `deepseek-flash`（`low / medium / high / xhigh / max`；当时 `api: openai-completions`）；执行 `只回复 OK，不要调用任何工具。` → 输出 `OK`。
+- 静态门禁：`check-provider-configs` / locale / `test/38` 通过。
+
 ## 0.2.0 — 2026-12-16
 
 ### 改回单一供应商：协议在设置页切换，而不是四个供应商（替换 0.1.0 的四路由方案）

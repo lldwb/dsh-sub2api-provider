@@ -17,7 +17,7 @@
 #    cordis.patch.yml 里自行给这条路由加回去，但那样就不能再直接切到其它协议。
 # 2. 模型的 reasoningEfforts 保留 Anthropic 与 OpenAI 协议下均被接受的档位
 #    low / medium / high / xhigh / max（deepseek-flash 的 max 档是既有能力，不能
-#    为了 Gemini 删掉；只有 max 会被 GPT 与 DeepSeek 在 OpenAI 协议下正常接受）。
+#    为了 Gemini 删掉）。
 #    Gemini API 是例外：DSH 表单只接受 minimal / low / medium / high / xhigh 且
 #    值必须同名、没有 off / max；切到 Gemini 前需先移除模型里的 max / off 档位，
 #    并把模型换成 Gemini 模型（这是 DSH 表单校验，无法靠配置绕过）。
@@ -31,8 +31,8 @@
 #     max / off 档位，并使用 Gemini 平台分组下可用的 Gemini 模型。
 # 下面的 https://your-sub2api.example.com 是占位域名，请换成你自己的 Sub2API 地址。
 #
-# 模型清单只是示例：同一模型是否在所有协议 / 分组下可用由网关决定，按你的 Sub2API
-# 实际可用模型增减。
+# 模型清单只保留 deepseek-flash（Anthropic / OpenAI Chat / OpenAI Responses 三协议
+# 实测可用，含 max 档）；如需其他模型，按你的 Sub2API 实际可用性自行增加。
 #
 # 按 id 定向的 patch 会整体替换随 dsh 提供的 `llm-pi-ai` 那一行的整个 `config`，
 # 因此这一行必须把它想提供的每个 provider 都重新写全：如果 patch 里只写
@@ -62,19 +62,6 @@
               - image
             # Anthropic 与 OpenAI 三种协议下均可用（含 max）；Gemini API 只接受
             # minimal/low/medium/high/xhigh 且同名，切 Gemini 前需删掉 max/off。
-            reasoningEfforts:
-              low: low
-              medium: medium
-              high: high
-              xhigh: xhigh
-              max: max
-          - id: gpt-6.1-sol
-            name: gpt-6.1-sol
-            contextWindow: 1000000
-            maxTokens: 128000
-            input:
-              - text
-              - image
             reasoningEfforts:
               low: low
               medium: medium
